@@ -1,0 +1,381 @@
+openapi: 3.1.0
+info:
+  title: OldWest Platform API
+  description: REST API for the OldWest community-owned platform
+  version: 0.1.0
+  contact:
+    name: OldWest API Team
+    url: https://github.com/oldwest/oldwest-api
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+
+servers:
+  - url: https://api.oldwest.dev/v1
+    description: Production
+  - url: http://localhost:4000/v1
+    description: Local development
+
+tags:
+  - name: Auth
+    description: Authentication and sessions
+  - name: Users
+    description: User profiles and settings
+  - name: Wallets
+    description: EtherBranch wallet integration
+  - name: Communities
+    description: Community management
+  - name: Content
+    description: Posts and comments
+  - name: Contributions
+    description: Contribution tracking
+  - name: Rewards
+    description: Reward approval and payments
+  - name: Donations
+    description: Donation infrastructure
+  - name: Webhooks
+    description: External webhook handlers
+
+paths:
+  /auth/github:
+    post:
+      tags: [Auth]
+      summary: Initiate GitHub OAuth
+      responses:
+        '302':
+          description: Redirect to GitHub OAuth
+
+  /auth/github/callback:
+    get:
+      tags: [Auth]
+      summary: GitHub OAuth callback
+      parameters:
+        - name: code
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Authentication successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+
+  /users/me:
+    get:
+      tags: [Users]
+      summary: Get current user profile
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+
+  /wallets/link:
+    post:
+      tags: [Wallets]
+      summary: Initiate EtherBranch wallet linking
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Wallet linking initiated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  redirectUrl:
+                    type: string
+                    format: uri
+
+  /wallets/me:
+    get:
+      tags: [Wallets]
+      summary: List linked wallets
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Linked wallets
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/WalletLink'
+
+  /communities:
+    get:
+      tags: [Communities]
+      summary: List communities
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: Community list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Community'
+    post:
+      tags: [Communities]
+      summary: Create community
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCommunity'
+      responses:
+        '201':
+          description: Community created
+
+  /contributions:
+    post:
+      tags: [Contributions]
+      summary: Record a contribution
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateContribution'
+      responses:
+        '201':
+          description: Contribution recorded
+
+  /rewards/approve:
+    post:
+      tags: [Rewards]
+      summary: Approve a contribution reward
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApproveReward'
+      responses:
+        '201':
+          description: Reward approved and queued
+
+  /donations/addresses:
+    post:
+      tags: [Donations]
+      summary: Create donation address
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDonationAddress'
+      responses:
+        '201':
+          description: Donation address created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DonationAddress'
+
+  /donations:
+    get:
+      tags: [Donations]
+      summary: List donations
+      parameters:
+        - name: targetType
+          in: query
+          schema:
+            type: string
+        - name: targetId
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Donation list
+
+  /webhooks/github:
+    post:
+      tags: [Webhooks]
+      summary: GitHub webhook handler
+      responses:
+        '200':
+          description: Webhook processed
+
+  /webhooks/etherbranch:
+    post:
+      tags: [Webhooks]
+      summary: EtherBranch webhook handler
+      responses:
+        '200':
+          description: Webhook processed
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    AuthResponse:
+      type: object
+      properties:
+        token:
+          type: string
+        user:
+          $ref: '#/components/schemas/User'
+
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        githubUsername:
+          type: string
+        oldwestHandle:
+          type: string
+        displayName:
+          type: string
+        reputationScore:
+          type: integer
+        badges:
+          type: array
+          items:
+            type: string
+
+    WalletLink:
+      type: object
+      properties:
+        id:
+          type: string
+        address:
+          type: string
+        chainId:
+          type: integer
+        verified:
+          type: boolean
+        isPrimary:
+          type: boolean
+
+    Community:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        memberCount:
+          type: integer
+
+    CreateCommunity:
+      type: object
+      required: [name, slug]
+      properties:
+        name:
+          type: string
+        slug:
+          type: string
+        description:
+          type: string
+
+    CreateContribution:
+      type: object
+      required: [repository, referenceType, referenceId, githubUsername]
+      properties:
+        repository:
+          type: string
+        contributionType:
+          type: string
+          enum: [code, bugfix, documentation, translation, design, ux, testing, accessibility, security, moderation, community, devops, infrastructure, research, ai, performance, localization]
+        referenceType:
+          type: string
+          enum: [pull_request, issue, commit, manual]
+        referenceId:
+          type: string
+        githubUsername:
+          type: string
+
+    ApproveReward:
+      type: object
+      required: [contributionId, amount, currency]
+      properties:
+        contributionId:
+          type: string
+          format: uuid
+        rewardType:
+          type: string
+        amount:
+          type: string
+        currency:
+          type: string
+          enum: [ETH, USDC, DAI, POINTS]
+        notes:
+          type: string
+
+    CreateDonationAddress:
+      type: object
+      required: [targetType, targetId]
+      properties:
+        targetType:
+          type: string
+          enum: [project, repository, milestone, issue, feature, contributor, organization, team, community]
+        targetId:
+          type: string
+        acceptedTokens:
+          type: array
+          items:
+            type: string
+            enum: [ETH, USDC, DAI]
+        message:
+          type: string
+
+    DonationAddress:
+      type: object
+      properties:
+        id:
+          type: string
+        address:
+          type: string
+        qrCodeUrl:
+          type: string
+          format: uri
+        acceptedTokens:
+          type: array
+          items:
+            type: string
+        targetType:
+          type: string
+        targetId:
+          type: string
